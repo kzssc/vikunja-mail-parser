@@ -1,129 +1,33 @@
+# vikunja-mail-parser (fork)
 
-# 📧 Email Parser for Vikunja
+Fork of [weselinka/vikunja-mail-parser](https://github.com/weselinka/vikunja-mail-parser).
+Setup, environment variables and Docker usage are unchanged; see the original README there.
+This file only lists what the fork changes.
 
-This script connects to your email inbox and automatically creates tasks in [Vikunja](https://vikunja.io) based on incoming emails.
+## Changes
 
-- 💌 Reads unread emails via IMAP
-- 📬 Parses the subject line to determine the target Vikunja project
-- ✍️ Creates a new task with the email body as the task description
-- 📎 Supports file attachments (uploaded to the created task)
-- 🐳 Runs as a Docker container with cron (using Supercronic)
-- 🐳 Can be run as a job Docker container
+### Due dates from email text
 
----
+New tasks get a due date taken from the email. The original sets no due date.
 
-## 🚀 How It Works
+- The subject and body are searched for a date phrase in English or Spanish,
+  e.g. "tomorrow", "in 10 days", "on Friday", "22 de diciembre", "15/01/2027".
+- The sender's own text is searched first. Quoted or forwarded content
+  (`---- Forwarded message ----`, `On ... wrote:`) is only used if the sender's
+  own text has no date.
+- Bare numbers such as years ("2025") or prices ("30,00") are ignored. A purely
+  numeric match only counts in day/month form like `22/12` or `2026-12-22`.
+- "today" / "hoy" sets the due time to one hour from now. Other dates that
+  resolve to the past are moved one day forward (for times like "5pm"). If the
+  date is still in the past, or more than two years ahead, it is skipped and
+  the next match is tried.
+- If nothing matches, the task is created without a due date, as before.
+- Languages are set in `DATE_LANGUAGES` in `mail_parser.py`.
 
-The script scans your inbox for **unread emails**, checks if the subject matches any keyword in `PROJECT_MAPPING`, and creates a task in the matching Vikunja project.
+### Dependencies
 
-For example, with this config:
+`dateparser` is installed in both `Dockerfile` and `Dockerfile-oneshot`.
 
-```env
-PROJECT_MAPPING='{"support": "3", "dev": "7"}'
-```
+### Logging
 
-- An email with subject: `Bug report - support` → creates a task in project ID **3**
-- An email with subject: `dev: add feature X` → creates a task in project ID **7**
-
-The matching keyword (`support`, `dev`) is **removed** from the task title.
-
----
-
-## 🛠 Required Environment Variables
-
-| Variable           | Example value                                  | Description |
-|--------------------|------------------------------------------------|-------------|
-| `IMAP_SERVER`      | `imap.gmail.com`                               | Your IMAP server hostname |
-| `EMAIL_ACCOUNT`    | `you@example.com`                              | The email address to check |
-| `EMAIL_PASSWORD`   | `app-password-123`                             | The password or app password |
-| `VIKUNJA_API_URL`  | `https://vikunja.example.com/api/v1`           | Base URL for the Vikunja API |
-| `VIKUNJA_TOKEN`    | `your-bearer-token`                            | Personal access token from Vikunja |
-| `PROJECT_MAPPING`  | `'{"support": "3", "dev": "7"}'`               | JSON object mapping subject keywords to project IDs |
-
-## 🛠 Optional Environment Variables
-
-| Variable           | Example value                                  | Description |
-|--------------------|------------------------------------------------|-------------|
-| `IMAP_PATH`      | `inbox/todo`                                   | IMAP Path to folder, default is `inbox` |
-| `DEFAULT_PROJECT`  | `1`                                            | Project ID to put any email into (useful only with an IMAP Folder set) |
-
-> 🔹 **What is a Vikunja Project ID?**
-> You can find it by opening a project in Vikunja and checking the URL:
-> `https://vikunja.example.com/projects/3/tasks` → the ID is **3**
-
----
-
-## 🐳 Running in Docker
-
-### With Cron (default):
-
-```bash
-docker run -d   --name vikunja-mail-parser   -e IMAP_SERVER=imap.example.com   -e EMAIL_ACCOUNT=you@example.com   -e EMAIL_PASSWORD=yourpassword   -e VIKUNJA_API_URL=https://vikunja.example.com/api/v1   -e VIKUNJA_TOKEN=your-vikunja-token   -e PROJECT_MAPPING='{"support": "3", "dev": "7"}'   -e IMAP_PATH='inbox'   --restart unless-stopped   weselinka/vikunja-mail-parser
-```
-
-### Without Cron (Oneshot):
-
-There also is a container `weselinka/vikunja-mail-parser:oneshot` that runs the script just once, without using cron.
-
-To run the oneshot version of the container:
-
-```bash
-docker run --rm   -e IMAP_SERVER=imap.example.com   -e EMAIL_ACCOUNT=you@example.com   -e EMAIL_PASSWORD=yourpassword   -e VIKUNJA_API_URL=https://vikunja.example.com/api/v1   -e VIKUNJA_TOKEN=your-vikunja-token   -e PROJECT_MAPPING='{"support": "3", "dev": "7"}'   -e IMAP_PATH='inbox'   weselinka/vikunja-mail-parser:oneshot
-```
-
-This will execute the script once and exit, without scheduling future runs.
-
----
-
-### 🐋 Docker Compose
-
-```yaml
-version: '3.8'
-
-services:
-  vikunja-mail-parser:
-    image: weselinka/vikunja-mail-parser
-    container_name: vikunja-mail-parser
-    environment:
-      IMAP_SERVER: imap.example.com
-      EMAIL_ACCOUNT: you@example.com
-      EMAIL_PASSWORD: yourpassword
-      VIKUNJA_API_URL: https://vikunja.example.com/api/v1
-      VIKUNJA_TOKEN: your-vikunja-token
-      PROJECT_MAPPING: '{"support": "3", "dev": "7"}'
-      IMAP_PATH: 'inbox'
-    restart: unless-stopped
-```
----
-
-## 🛠 Build the Docker Image Locally
-
-Download the project and inside the project directory run:
-```bash
-docker build -t weselinka/vikunja-mail-parser:latest .
-```
-
----
-
-## 💡 Notes
-
-- Emails must be **unread** to be processed.
-- Attachments will be uploaded to the created task.
-- Tasks are created with the full email body (formatted with line breaks or HTML).
-- If no keyword in the subject matches `PROJECT_MAPPING`, the email is **MARKED READ** and ignored.
-
----
-
-## 🙌 Contributions
-
-Feature requests, issues, or PRs are welcome. Feel free to fork or suggest improvements!
-
-
-## Due dates (fork addition)
-
-The parser looks for a date phrase in the subject and body (English or Spanish,
-e.g. "tomorrow", "in 10 days", "on Friday", "22 de diciembre", "15/01/2027") and
-sets it as the task's due date. Quoted/forwarded text is only used if the
-sender's own note has no date. Bare numbers such as years or prices are ignored,
-and dates that resolve to the past or more than two years ahead are skipped.
-Languages are set in `DATE_LANGUAGES` in `mail_parser.py`.
+The parsed due date is printed when an email is processed and when the task is created.
