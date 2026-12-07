@@ -118,3 +118,12 @@ docker build -t weselinka/vikunja-mail-parser:latest .
 
 Feature requests, issues, or PRs are welcome. Feel free to fork or suggest improvements!
 
+
+## Due dates (fork addition)
+
+The parser looks for a date phrase in the subject and body (English or Spanish,
+e.g. "tomorrow", "in 10 days", "on Friday", "22 de diciembre", "15/01/2027") and
+sets it as the task's due date. Quoted/forwarded text is only used if the
+sender's own note has no date. Bare numbers such as years or prices are ignored,
+and dates that resolve to the past or more than two years ahead are skipped.
+Languages are set in `DATE_LANGUAGES` in `mail_parser.py`.

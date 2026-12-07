@@ -16,7 +16,7 @@ RUN apk add --no-cache curl && \
     apk del curl  # remove curl to save space
 
 # Install Python dependencies
-RUN pip install --no-cache-dir requests beautifulsoup4
+RUN pip install --no-cache-dir requests beautifulsoup4 dateparser
 
 # Copy script and cronjob
 COPY mail_parser.py /app/
